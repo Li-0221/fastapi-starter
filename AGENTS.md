@@ -43,7 +43,7 @@
 - 捕获使事务失败的 `IntegrityError` 后必须先 rollback，再查询冲突事实、恢复或转换稳定业务异常。外部 IO 不放在数据库事务中。
 - 模型变更新增 forward migration，不修改已发布 revision。应用启动时不自动执行 migration 或 `create_all()`；migration 在真实 PostgreSQL 验证 upgrade，声称可逆时同时验证 downgrade。
 - 对外时间使用带 offset 的 RFC3339，数据库 datetime 使用 timezone-aware UTC 语义。
-- 只有运行时代码真实读取的配置才能进入 Settings、`.env.example` 和 Compose；必填生产配置启动时 fail fast，Secret 由运行环境注入。
+- 只有运行时代码真实读取的配置才能进入 Settings、`.env.example` 和 Compose；`.env` 仅作本地开发兜底，真实环境变量优先级更高，必填生产配置启动时 fail fast，Secret 由运行环境注入。
 
 ## 验证与卫生
 

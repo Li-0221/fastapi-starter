@@ -14,3 +14,7 @@ def test_error_definition_owns_business_code_http_status_and_message() -> None:
     assert error.business_code == 10007
     assert error.http_status == 409
     assert error.default_message == "A user with this email already exists"
+
+    unavailable = ErrorCode.DATABASE_UNAVAILABLE
+    assert unavailable.business_code == 10012
+    assert unavailable.http_status == 503

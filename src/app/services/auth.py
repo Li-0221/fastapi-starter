@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from functools import lru_cache
 from secrets import token_urlsafe
 
 from app.core.security import (
@@ -14,9 +15,13 @@ from app.schemas.user import UserData
 
 MAX_LOGIN_EMAIL_LENGTH = 255
 MAX_LOGIN_PASSWORD_LENGTH = 128
-# 用户不存在时仍执行一次 Argon2 校验, 降低“账号存在/不存在”的响应时序差异。
-# 该哈希只在每个进程启动时生成一次, 不对应任何真实账号。
-UNMATCHED_PASSWORD_HASH = hash_password(token_urlsafe(32))
+
+
+@lru_cache(maxsize=1)
+def get_unmatched_password_hash() -> str:
+    # 用户不存在时仍执行一次 Argon2 校验, 降低“账号存在/不存在”的响应时序差异。
+    # 延迟到首次登录未命中时生成一次, 避免导入模块时消耗 Argon2 CPU。
+    return hash_password(token_urlsafe(32))
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,16 +51,15 @@ class AuthService:
         self.access_token_expire_minutes = access_token_expire_minutes
 
     def login(self, *, email: str, password: str) -> AccessTokenResult:
-        # OAuth2 表单本身没有长度上限, 必须在进入数据库查询和 Argon2 前限制资源消耗。
+        normalized_email = email.strip().casefold()
         if (
-            not email
+            not normalized_email
             or len(email) > MAX_LOGIN_EMAIL_LENGTH
             or not password
             or len(password) > MAX_LOGIN_PASSWORD_LENGTH
         ):
             raise InvalidCredentialsError
 
-        normalized_email = email.strip().casefold()
         facts: LoginUserFacts | None = None
         # Session 只负责读取登录事实; 昂贵的 Argon2 校验在 Session 关闭后执行。
         with self.manager.session_scope() as session:
@@ -66,7 +70,9 @@ class AuthService:
                     hashed_password=user.hashed_password,
                 )
 
-        candidate_hash = facts.hashed_password if facts is not None else UNMATCHED_PASSWORD_HASH
+        candidate_hash = (
+            facts.hashed_password if facts is not None else get_unmatched_password_hash()
+        )
         password_matches = verify_password(password, candidate_hash)
         # 无论账号不存在还是密码错误, 都对外返回同一个稳定错误。
         if facts is None or not password_matches:

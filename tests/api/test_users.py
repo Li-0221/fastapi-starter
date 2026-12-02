@@ -1,4 +1,5 @@
 import secrets
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -364,3 +365,92 @@ def test_user_list_rejects_page_that_exceeds_supported_offset(
     assert response.status_code == 422
     assert response.json()["code"] == 10009
     assert response.json()["data"] is None
+
+
+def test_deleted_user_token_stops_working(
+    client: TestClient,
+    user_account: AccountFixture,
+    admin_account: AccountFixture,
+) -> None:
+    user_headers = login_headers(client, user_account)
+    delete_response = client.delete(
+        f"/api/v1/users/{user_account.user.id}",
+        headers=login_headers(client, admin_account),
+    )
+
+    assert delete_response.status_code == 204
+    rejected = client.get("/api/v1/users/me", headers=user_headers)
+    assert rejected.status_code == 401
+    assert rejected.headers["WWW-Authenticate"] == "Bearer"
+    assert rejected.json()["code"] == 10001
+    assert rejected.json()["data"] is None
+
+
+def test_duplicate_email_conflicts_return_409(
+    client: TestClient,
+    user_account: AccountFixture,
+    admin_account: AccountFixture,
+) -> None:
+    admin_headers = login_headers(client, admin_account)
+    user_headers = login_headers(client, user_account)
+
+    create_conflict = client.post(
+        "/api/v1/users",
+        headers=admin_headers,
+        json={
+            "email": user_account.user.email,
+            "password": secrets.token_urlsafe(24),
+        },
+    )
+    assert create_conflict.status_code == 409
+    assert create_conflict.json()["code"] == 10007
+
+    self_conflict = client.put(
+        "/api/v1/users/me",
+        headers=user_headers,
+        json={
+            "email": admin_account.user.email,
+            "fullName": user_account.user.full_name,
+        },
+    )
+    assert self_conflict.status_code == 409
+    assert self_conflict.json()["code"] == 10007
+
+    admin_update_conflict = client.put(
+        f"/api/v1/users/{user_account.user.id}",
+        headers=admin_headers,
+        json={
+            "email": admin_account.user.email,
+            "fullName": user_account.user.full_name,
+            "isActive": user_account.user.is_active,
+            "isSuperuser": user_account.user.is_superuser,
+        },
+    )
+    assert admin_update_conflict.status_code == 409
+    assert admin_update_conflict.json()["code"] == 10007
+
+
+def test_admin_routes_return_404_with_user_not_found_code(
+    client: TestClient,
+    admin_account: AccountFixture,
+) -> None:
+    headers = login_headers(client, admin_account)
+    missing_path = f"/api/v1/users/{uuid4()}"
+
+    get_response = client.get(missing_path, headers=headers)
+    put_response = client.put(
+        missing_path,
+        headers=headers,
+        json={
+            "email": "missing@example.com",
+            "fullName": None,
+            "isActive": True,
+            "isSuperuser": False,
+        },
+    )
+    delete_response = client.delete(missing_path, headers=headers)
+
+    for response in (get_response, put_response, delete_response):
+        assert response.status_code == 404
+        assert response.json()["code"] == 10006
+        assert response.json()["data"] is None

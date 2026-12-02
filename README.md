@@ -37,7 +37,7 @@ fastapi-demo/
 │   ├── api/
 │   │   ├── routes/                # HTTP 参数、依赖注入、响应组装
 │   │   └── router.py              # API 子路由汇总
-│   ├── core/                      # 配置和密码/JWT 基础能力
+│   ├── core/                      # 配置、日志和密码/JWT 基础能力
 │   ├── db/                        # Session manager 和 ORM metadata
 │   ├── dependencies/              # Manager、Service、当前用户的依赖装配
 │   ├── models/                    # SQLAlchemy ORM 模型
@@ -75,8 +75,7 @@ fastapi-demo/
 
 ## 2. 本地启动（Docker PostgreSQL）
 
-应用只支持 `postgresql+psycopg`，没有 SQLite fallback。应用不会自行读取 `.env` 文件；
-Compose 使用 `.env` 启动数据库，本地 shell 再显式导出同一份配置。
+应用只支持 `postgresql+psycopg`，没有 SQLite fallback。`.env` 仅作为本地开发兜底配置（真实环境变量优先级更高）；Compose 使用 `.env` 启动数据库，应用、Alembic 与运维脚本也会自动读取同目录 `.env`。
 
 本地需要 Python 3.12、uv 0.11 和支持 `--wait` 的 Docker Compose。仓库内的
 `.python-version` 会让 uv 选择 Python 3.12。
@@ -84,10 +83,7 @@ Compose 使用 `.env` 启动数据库，本地 shell 再显式导出同一份配
 ```bash
 cd fastapi-demo
 cp .env.example .env
-# 填写 .env 中的本地隔离配置
-set -a
-source .env
-set +a
+# 在 .env 中填写 APP_SECRET_KEY（可用下方命令生成）
 docker compose up -d --wait db
 uv sync --all-groups
 uv run alembic upgrade head
@@ -97,13 +93,15 @@ uv run uvicorn app.main:app --reload
 `APP_SECRET_KEY` 至少 32 个字符。`APP_DATABASE_URL` 必须使用 `postgresql+psycopg` driver，
 并连接到 Compose 映射到本机的 PostgreSQL 端口。可以用
 `python -c 'import secrets; print(secrets.token_urlsafe(48))'` 生成本地 Secret。
-应用会在启动时校验这两项必填配置；`.env` 已被 Git 忽略，不能提交。
+`.env.example` 已提供本地 PostgreSQL、`APP_CORS_ORIGINS` 和 `APP_LOG_LEVEL` 默认示例值；
+应用会在启动时校验 `APP_SECRET_KEY` 和 `APP_DATABASE_URL`。`.env` 已被 Git 忽略，不能提交。
 
 打开：
 
 - Swagger UI: <http://127.0.0.1:8000/docs>
 - ReDoc: <http://127.0.0.1:8000/redoc>
-- 健康检查: <http://127.0.0.1:8000/api/v1/health>
+- 存活检查: <http://127.0.0.1:8000/api/v1/health>
+- 就绪检查（含数据库探活）: <http://127.0.0.1:8000/api/v1/health/ready>
 
 需要验证 API 镜像时运行：
 
@@ -165,9 +163,11 @@ OAuth2 客户端无法识别。
 | `409` | `10007`、`10008` | `EMAIL_ALREADY_EXISTS`、`SELF_ADMINISTRATION_NOT_ALLOWED` |
 | `422` | `10009` | `VALIDATION_ERROR` |
 | `500` | `10011` | `INTERNAL_ERROR` |
+| `503` | `10012` | `DATABASE_UNAVAILABLE` |
 
-端点、请求参数和成功响应字段以运行时 Swagger/ReDoc 为准。为保持 Router 声明简洁，OpenAPI
-不逐项枚举业务错误响应；错误状态、稳定错误码和统一 envelope 由本节及 API contract tests 约束。
+端点、请求参数和成功响应字段以运行时 Swagger/ReDoc 为准。OpenAPI 中的 `422` 统一对齐为
+`ErrorResponse`（运行时仅返回脱敏后的字段路径与原因摘要，不回显原始输入）；其余业务错误不在
+Router 逐项枚举，错误状态、稳定错误码和统一 envelope 由本节及 API contract tests 约束。
 
 PUT 要求完整提供当前资源可编辑的字段；`fullName: null` 表示清空姓名，不可为空的字段
 （例如 `email`、`isActive`）缺失或收到 `null` 会在 request schema 边界返回 `422`。

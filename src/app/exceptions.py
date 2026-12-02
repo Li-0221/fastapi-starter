@@ -72,6 +72,11 @@ class ErrorCode(Enum):
         HTTPStatus.INTERNAL_SERVER_ERROR,
         "An unexpected error occurred",
     )
+    DATABASE_UNAVAILABLE = (
+        10012,
+        HTTPStatus.SERVICE_UNAVAILABLE,
+        "Database is unavailable",
+    )
 
 
 class AppError(Exception):
@@ -108,3 +113,7 @@ class EmailAlreadyExistsError(AppError):
 
 class SelfAdministrationError(AppError):
     code = ErrorCode.SELF_ADMINISTRATION_NOT_ALLOWED
+
+
+class DatabaseUnavailableError(AppError):
+    code = ErrorCode.DATABASE_UNAVAILABLE

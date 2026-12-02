@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine
 from testcontainers.community.postgres import PostgresContainer
 
+os.environ.setdefault("APP_IGNORE_ENV_FILE", "1")
 os.environ.setdefault("APP_SECRET_KEY", secrets.token_urlsafe(48))
 os.environ.setdefault("APP_DATABASE_URL", "postgresql+psycopg://localhost/unused")
 
