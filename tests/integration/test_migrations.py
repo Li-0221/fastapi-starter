@@ -32,7 +32,7 @@ def test_offline_migration_accepts_percent_encoded_database_url(
 ) -> None:
     monkeypatch.setenv(
         "APP_DATABASE_URL",
-        "postgresql+psycopg://localhost/example?application_name=fastapi%20demo",
+        "postgresql+psycopg://localhost/example?application_name=fastapi%20starter",
     )
     get_database_settings.cache_clear()
     try:

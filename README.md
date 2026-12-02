@@ -29,7 +29,7 @@
 ## 1. 先理解目录
 
 ```text
-fastapi-demo/
+fastapi-starter/
 ├── alembic/                       # 数据库 schema 的迁移环境与版本历史
 │   ├── versions/                  # Alembic revision 文件
 │   └── env.py                     # Alembic 运行环境和 metadata 装配
@@ -81,7 +81,7 @@ fastapi-demo/
 `.python-version` 会让 uv 选择 Python 3.12。
 
 ```bash
-cd fastapi-demo
+cd fastapi-starter
 cp .env.example .env
 # 在 .env 中填写 APP_SECRET_KEY（可用下方命令生成）
 docker compose up -d --wait db
@@ -106,7 +106,7 @@ uv run uvicorn app.main:app --reload
 需要验证 API 镜像时运行：
 
 ```bash
-docker build -t fastapi-demo .
+docker build -t fastapi-starter .
 ```
 
 生产环境应把 migration 作为独立部署步骤，并从 secret manager 注入配置，不要让每个 API

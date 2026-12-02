@@ -411,7 +411,7 @@ wheels = [
 ]
 
 [[package]]
-name = "fastapi-demo"
+name = "fastapi-starter"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

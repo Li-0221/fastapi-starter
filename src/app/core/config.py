@@ -67,7 +67,7 @@ class _EnvBaseSettings(BaseSettings):
 
 
 class AppSettings(_EnvBaseSettings):
-    name: str = "FastAPI Demo"
+    name: str = "FastAPI Starter"
     api_v1_prefix: str = "/api/v1"
     secret_key: Annotated[SecretStr, Field(min_length=32)]
     # 防止配置为立即失效或意外长期有效的 access token, 最长允许一天。

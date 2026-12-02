@@ -1,1 +1,1 @@
-"""FastAPI demo application package."""
+"""FastAPI starter application package."""

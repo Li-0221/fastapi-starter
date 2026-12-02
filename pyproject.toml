@@ -1,5 +1,5 @@
 [project]
-name = "fastapi-demo"
+name = "fastapi-starter"
 version = "0.1.0"
 description = "A layered FastAPI reference project for small and medium applications"
 readme = "README.md"
